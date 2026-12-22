@@ -1,11 +1,11 @@
-# RoverBed — Autonomous Hospital Transport Fleet & Formally Verified Traffic Engine
+# RoverBed — Autonomous Hospital Transport Fleet & Traffic Engine
 
 > **Portfolio Showcase (`v4.5` OT Edge + `v1.2` DMZ Data Platform)**  
 > Source repositories (`RoverBed` OT simulation/control & `RoverBed-Data` DMZ analytics platform) are kept private. This public repository presents the verified architecture, formal proofs summary, live telemetry screenshots, and benchmark results.
 
 RoverBed is an end-to-end autonomous hospital bed and logistics transport platform combining:
 - **Purdue-Model Dual-Host Architecture** separating safety-critical OT simulation & supervisory HMI (Levels 0–2) from an outbound-only PHI-scrubbed DMZ streaming & analytics platform (Levels 3.5–4).
-- **Formally Verified Safety & Traffic Arbitration** in **Lean 4 (`v4.37.1`)** (zero-Mathlib, zero-`sorry`) mirrored 1:1 in the runtime Python traffic arbitrator and ingestion pipeline.
+- **Formally Verified Safety & Traffic Arbitration** in **Lean 4 (`v4.37.1`)** mirrored 1:1 in the runtime Python traffic arbitrator and ingestion pipeline.
 - **Multi-Floor Hospital Digital Twin** with 8 isolated bed agents (5 `PATIENT` + 3 `LOGISTICS`), 16 dynamic staff/patient actors, an autonomous Nurse Workflow Engine, holonomic teleoperation, and multiplexed 4-way synthetic/Gazebo camera feeds.
 
 ---
