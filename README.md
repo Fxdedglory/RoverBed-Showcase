@@ -22,9 +22,63 @@ RoverBed is an end-to-end autonomous hospital bed and logistics transport platfo
 ![RoverBed v4.5 Live 4-Way Camera Quad and Manual Controls](assets/camera_quad.png)
 
 ### Outbound-Only DMZ Kafka Topics (`rovex-dmz`)
-> *Note: Grafana BI v3 on the Support Platform is authentication-gated; the live DMZ Kafka UI topics view below captures real-time message throughput across all four PHI-scrubbed streams.*
+Live DMZ Kafka UI topics view capturing real-time message throughput across all four PHI-scrubbed streams.
 
 ![RoverBed DMZ Kafka Topics](assets/kafka_ui.png)
+
+---
+
+## Data Platform & Medallion Lakehouse
+
+The **DMZ / Robotics Data Platform** turns outbound-only, PHI-scrubbed fleet streams into real-time operational historians, partitioned Snappy Parquet lakehouse tiers, and strictly read-only BI dashboards.
+
+```mermaid
+flowchart LR
+    K["Kafka DMZ Broker\n(bed.telemetry.v1 Protobuf · bed.audit.v1\nbed.diagnostics.v1 · bed.commands.mirror.v1)"]
+    TS["TimescaleDB + PostGIS\n(39 hospital zones · JSONB payloads\ncontinuous aggregates · grafana_ro read-only role)"]
+    SPARK["PySpark ETL\n(medallion transforms · floor_id/date partitioning)"]
+    MINIO["MinIO Object Storage\n(rovex-bronze · rovex-silver · rovex-gold\npartitioned Snappy Parquet)"]
+    GF["Grafana BI v3 (:3001)\n(read-only grafana_ro)"]
+    KUI["Kafka UI (:8080)"]
+
+    K --> TS
+    K --> SPARK
+    K --> KUI
+    SPARK --> MINIO
+    TS --> GF
+```
+
+### Grafana BI v3 — Fleet Ops & SLA (`fleet_ops_sla`, 11 Panels)
+Real-time KPIs, battery/speed trajectories, active fleet split by floor and bed type (`PATIENT` vs. `LOGISTICS`), per-floor summary metrics, and cargo breakdown across all 8 beds.
+
+![RoverBed Grafana BI v3 Fleet Ops and SLA](assets/grafana_fleet_overview.png)
+
+### Grafana BI v3 — Safety & Rare Failures (`safety_rare_failures`, 13 Panels)
+Emergency brake & near-miss timelines, blocking stops by obstacle class (`wall`, `person`, `bed`, `lidar_hit`), live Nurse AI activity (`v_nurse_ai_activity`), and diagnostics breakdown (`v_diagnostics_summary`).
+
+![RoverBed Grafana BI v3 Safety and Rare Failures](assets/grafana_safety_blocking.png)
+
+### Grafana BI v3 — Pipeline & Storage Health (`pipeline_storage_health`, 10 Panels)
+Sustained ingestion throughput (`msg/s`), `p50`/`p99` end-to-edge latency, planned-vs-actual route efficiency, and the defense-in-depth PII rejection gate log.
+
+![RoverBed Grafana BI v3 Pipeline and Storage Health](assets/grafana_pipeline_health.png)
+
+### MinIO Medallion Lakehouse (`rovex-bronze`, `rovex-silver`, `rovex-gold`)
+Partitioned Snappy Parquet object storage (`floor_id=.../date=...`) managed by PySpark ETL across bronze, silver, and gold tiers.
+
+![RoverBed MinIO Medallion Lakehouse Buckets](assets/lakehouse_overview.png)
+
+---
+
+## Environment Separation (OT vs. DMZ / Data Platform)
+
+RoverBed enforces a strict **Purdue Model** boundary between the two environments:
+
+- **OT / Simulation & Edge Control Plane (Purdue Levels 0–2):** Hosts the multi-floor digital twin, isolated per-bed control loops, E-Stop latch, manual override deadman lease, local supervisory HMI, and outbound edge PHI redaction.
+- **DMZ / Robotics Data Platform (Purdue Levels 3.5–4):** Hosts the Kafka DMZ broker, TimescaleDB + PostGIS historian, PySpark medallion ETL, MinIO Snappy Parquet lakehouse, Kafka UI, and strictly read-only Grafana BI v3 (`grafana_ro`).
+- **Strictly One-Way Outbound Streaming:** Telemetry, PHI-scrubbed audit events, diagnostics, and async command mirrors flow exclusively outbound from the OT / Simulation & Edge Control Plane into the DMZ broker.
+- **Zero Downward Command Path:** No analytics service, lakehouse job, database role, or BI dashboard can send control signals into the fleet—`cmd_vel`, dispatch, and E-Stop resets never cross from the DMZ / Robotics Data Platform back down to the OT / Simulation & Edge Control Plane.
+- **Independent Lifecycles:** Each environment maintains its own repository, semantic versioning, container stack, and deployment cadence so analytical updates never interrupt safety-critical edge control.
 
 ---
 
